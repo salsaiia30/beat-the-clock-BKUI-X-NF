@@ -1,0 +1,956 @@
+```html
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Beat the Clock — NFX BKUI 2026 | NF Journey</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono for tabular numerals -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=JetBrains+Mono:wght@700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            nfNavy: '#0F254E',
+            nfNavyDark: '#091733',
+            nfNavyLight: '#1B3A75',
+            nfGold: '#F5B800',
+            nfGoldHover: '#FFCA28',
+          },
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Custom animations and visual polish for TV Display */
+    body {
+      background-color: #091733;
+      background-image:
+        radial-gradient(circle at 15% 20%, rgba(27, 58, 117, 0.65) 0%, transparent 45%),
+        radial-gradient(circle at 85% 80%, rgba(245, 184, 0, 0.14) 0%, transparent 45%);
+      overflow-x: hidden;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Subtle dotted journey path SVG overlay */
+    .journey-bg-pattern {
+      background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1.5px, transparent 1.5px);
+      background-size: 28px 28px;
+    }
+
+    /* Tabular numbers to prevent horizontal jitter during rapid ms updates */
+    .tabular-timer {
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.03em;
+    }
+
+    /* Running pulse ring */
+    @keyframes activePulse {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(245, 184, 0, 0.45), 0 20px 50px rgba(0, 0, 0, 0.5);
+      }
+      50% {
+        box-shadow: 0 0 0 14px rgba(245, 184, 0, 0), 0 20px 50px rgba(0, 0, 0, 0.5);
+      }
+    }
+
+    .timer-running {
+      animation: activePulse 1.4s infinite ease-in-out;
+      border-color: #F5B800 !important;
+    }
+
+    @keyframes slowSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .compass-spin {
+      animation: slowSpin 40s linear infinite;
+    }
+
+    /* Confetti canvas overlay */
+    #confettiCanvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 50;
+    }
+  </style>
+</head>
+<body class="min-h-screen text-white journey-bg-pattern flex flex-col justify-between">
+  <!-- Confetti Canvas -->
+  <canvas id="confettiCanvas"></canvas>
+
+  <!-- TOP HEADER: Brand Identity & Quick TV Controls -->
+  <header class="w-full border-b border-white/15 bg-nfNavy/90 backdrop-blur-md px-4 sm:px-8 py-3 sm:py-4 z-20">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <!-- Left: NF Branding & Title -->
+      <div class="flex items-center gap-3 sm:gap-4">
+        <div class="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl bg-nfGold text-nfNavy font-black flex flex-col items-center justify-center shadow-lg shrink-0 border-2 border-white">
+          <span class="text-lg sm:text-xl leading-none tracking-tighter">NF</span>
+          <span class="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-widest mt-0.5">BKUI</span>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full bg-nfGold/20 border border-nfGold/50 text-nfGold text-xs font-bold tracking-wider uppercase">
+              NFX BKUI 2026
+            </span>
+            <span class="hidden md:inline-block text-xs text-slate-300 font-medium">
+              • &ldquo;Dekat dengan Mimpi, Bareng NF di BKUI.&rdquo;
+            </span>
+          </div>
+          <h1 class="text-lg sm:text-2xl md:text-3xl font-black tracking-tight text-white mt-0.5 flex items-center gap-2">
+            <span>NF JOURNEY:</span>
+            <span class="text-nfGold">BEAT THE CLOCK</span>
+          </h1>
+        </div>
+      </div>
+
+      <!-- Right: Sound, Leaderboard Drawer & Fullscreen Buttons -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Audio Mute Toggle -->
+        <button
+          id="muteBtn"
+          type="button"
+          title="Suara Efek"
+          class="p-2.5 sm:px-3.5 sm:py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white flex items-center gap-2 text-sm font-semibold transition active:scale-95"
+        >
+          <span id="muteIcon">🔊</span>
+          <span class="hidden sm:inline" id="muteLabel">Suara Aktif</span>
+        </button>
+
+        <!-- Leaderboard Toggle Button (Mobile/Tablet or Quick Toggle) -->
+        <button
+          id="toggleLeaderboardBtn"
+          type="button"
+          class="p-2.5 sm:px-3.5 sm:py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white flex items-center gap-2 text-sm font-semibold transition active:scale-95"
+        >
+          <span>🏆</span>
+          <span class="hidden sm:inline">Top 5 Sesi</span>
+        </button>
+
+        <!-- Fullscreen (F11) Button -->
+        <button
+          id="fullscreenBtn"
+          type="button"
+          title="Layar Penuh untuk TV"
+          class="px-3.5 py-2.5 rounded-xl bg-nfGold hover:bg-nfGoldHover text-nfNavy font-extrabold text-xs sm:text-sm flex items-center gap-1.5 shadow-md transition active:scale-95"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+          </svg>
+          <span>Layar Penuh</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT AREA -->
+  <main class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-8 py-4 sm:py-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch relative z-10">
+    <!-- Decorative Compass SVG Background -->
+    <svg
+      class="compass-spin fixed -bottom-24 -left-24 w-96 h-96 text-white/[0.03] pointer-events-none z-0"
+      viewBox="0 0 200 200"
+      fill="none"
+    >
+      <circle cx="100" cy="100" r="90" stroke="currentColor" stroke-width="4" stroke-dasharray="10 6" />
+      <circle cx="100" cy="100" r="65" stroke="currentColor" stroke-width="2" />
+      <polygon points="100,15 115,85 185,100 115,115 100,185 85,115 15,100 85,85" fill="currentColor" />
+    </svg>
+
+    <!-- LEFT / CENTER STAGE (8 Columns on Desktop): Game Controls, Timer Card & Actions -->
+    <section class="lg:col-span-8 flex flex-col justify-between gap-4">
+      <!-- Games Master Mode & Tolerance Control Bar -->
+      <div class="bg-nfNavy/90 border border-white/15 rounded-2xl p-3 sm:p-4 shadow-xl backdrop-blur-sm">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <!-- Target Mode Selector -->
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-nfGold mr-1">Mode Target:</span>
+            <button
+              type="button"
+              data-mode="standard"
+              data-target="10.00"
+              class="mode-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-nfGold text-nfNavy shadow transition"
+            >
+              Standar (10.00 dtk)
+            </button>
+            <button
+              type="button"
+              data-mode="zuperchamp"
+              data-target="7.77"
+              class="mode-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white/10 hover:bg-white/20 text-white border border-white/15 transition"
+            >
+              ⚡ Zuperchamp (07.77 dtk)
+            </button>
+            <button
+              type="button"
+              data-mode="custom"
+              class="mode-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white/10 hover:bg-white/20 text-white border border-white/15 transition"
+            >
+              Kustom
+            </button>
+            <!-- Custom Target Input (Hidden unless Custom selected) -->
+            <div id="customTargetWrapper" class="hidden items-center gap-1.5 ml-1">
+              <input
+                id="customTargetInput"
+                type="number"
+                step="0.01"
+                min="1"
+                max="99.99"
+                value="5.00"
+                aria-label="Target Detik Kustom"
+                class="w-20 px-2.5 py-1.5 rounded-lg bg-nfNavyDark border border-nfGold text-white font-mono font-bold text-sm focus:outline-none"
+              />
+              <span class="text-xs text-slate-300">dtk</span>
+            </div>
+          </div>
+
+          <!-- Tolerance Selector -->
+          <div class="flex items-center gap-2">
+            <label for="toleranceSelect" class="text-xs font-bold uppercase tracking-wider text-slate-300 shrink-0">
+              Toleransi Menang:
+            </label>
+            <select
+              id="toleranceSelect"
+              class="px-3 py-2 rounded-xl bg-nfNavyDark border border-white/20 text-white text-xs sm:text-sm font-bold focus:outline-none focus:border-nfGold"
+            >
+              <option value="0.00">Tepat Mutlak (±0.00 dtk)</option>
+              <option value="0.03">Ketat (±0.03 dtk)</option>
+              <option value="0.05" selected>Standar Booth (±0.05 dtk)</option>
+              <option value="0.10">Ramah Antrean (±0.10 dtk)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- MAIN INTERACTIVE TIMER CARD (Tap/Click anywhere on card to Start/Stop) -->
+      <div
+        id="timerCard"
+        role="button"
+        tabindex="0"
+        aria-label="Area Timer Utama - Klik atau tekan Spasi untuk Mulai dan Berhenti"
+        class="flex-1 bg-gradient-to-b from-nfNavy to-nfNavyDark border-4 border-white/20 rounded-3xl p-5 sm:p-8 flex flex-col items-center justify-center text-center relative cursor-pointer transition-all duration-200 shadow-2xl min-h-[300px] sm:min-h-[360px]"
+      >
+        <!-- Journey Step Pill -->
+        <div class="flex items-center gap-2 mb-3 sm:mb-4">
+          <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white/10 border border-white/15 text-xs sm:text-sm font-bold text-slate-200">
+            <span class="w-2 h-2 rounded-full bg-nfGold animate-ping"></span>
+            TARGET BERHENTI:
+            <strong id="targetDisplayBadge" class="text-nfGold font-mono text-sm sm:text-base ml-1">10.00 detik</strong>
+          </span>
+        </div>
+
+        <!-- Huge Tabular Digital Timer -->
+        <div
+          id="timerDisplay"
+          class="tabular-timer font-mono font-extrabold text-[4.5rem] sm:text-[7.5rem] md:text-[9rem] lg:text-[9.5rem] leading-none text-white drop-shadow-[0_6px_24px_rgba(0,0,0,0.6)] my-2"
+        >
+          00.00
+        </div>
+
+        <!-- Live Progress Bar relative to target -->
+        <div class="w-full max-w-xl h-3 bg-white/10 rounded-full overflow-hidden mt-3 mb-4 border border-white/10">
+          <div
+            id="progressBar"
+            class="h-full bg-gradient-to-r from-nfGold via-amber-300 to-emerald-400 w-0 transition-none rounded-full"
+          ></div>
+        </div>
+
+        <!-- Dynamic Status / Result Banner -->
+        <div id="resultBanner" class="w-full max-w-2xl min-h-[84px] flex flex-col items-center justify-center rounded-2xl px-4 py-3 bg-white/5 border border-white/10">
+          <p id="statusHeadline" class="text-base sm:text-xl font-extrabold text-nfGold tracking-wide">
+            SIAP MENGUJI KETEPATAN WAKTUMU?
+          </p>
+          <p id="statusSubtext" class="text-xs sm:text-sm text-slate-300 mt-1">
+            Tekan tombol <span class="px-1.5 py-0.5 rounded bg-white/15 font-mono font-bold text-white">SPASI</span> atau ketuk layar untuk mulai, lalu hentikan tepat di target!
+          </p>
+        </div>
+      </div>
+
+      <!-- PRIMARY ACTION BUTTONS & PARTICIPANT QUICK INPUT -->
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-stretch">
+        <!-- Optional Participant Name Input -->
+        <div class="sm:col-span-4 bg-nfNavy/90 border border-white/15 rounded-2xl px-4 py-2.5 flex flex-col justify-center">
+          <label for="participantName" class="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+            Nama Peserta (Opsional)
+          </label>
+          <input
+            id="participantName"
+            type="text"
+            maxlength="28"
+            placeholder="Contoh: Aisyah - Zuperchamp"
+            class="bg-transparent text-white font-bold text-sm sm:text-base placeholder-slate-400/70 focus:outline-none mt-0.5"
+          />
+        </div>
+
+        <!-- Big START / STOP Button -->
+        <button
+          id="mainActionBtn"
+          type="button"
+          class="sm:col-span-5 py-4 px-6 rounded-2xl bg-nfGold hover:bg-nfGoldHover text-nfNavy font-black text-xl sm:text-2xl tracking-wide shadow-lg shadow-nfGold/20 transition transform active:scale-95 flex items-center justify-center gap-3"
+        >
+          <span id="mainActionIcon">▶</span>
+          <span id="mainActionText">MULAI (SPASI)</span>
+        </button>
+
+        <!-- RESET Button -->
+        <button
+          id="resetBtn"
+          type="button"
+          class="sm:col-span-3 py-4 px-5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-extrabold text-base sm:text-lg tracking-wide transition transform active:scale-95 flex items-center justify-center gap-2"
+        >
+          <span>↺</span>
+          <span>RESET (R)</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- RIGHT PANEL (4 Columns on Desktop): Top 5 Session Leaderboard & Journey Meaning -->
+    <aside
+      id="leaderboardPanel"
+      class="lg:col-span-4 bg-nfNavy/90 border border-white/15 rounded-3xl p-5 flex flex-col justify-between shadow-xl backdrop-blur-sm"
+    >
+      <div>
+        <div class="flex items-center justify-between border-b border-white/15 pb-3">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-widest text-nfGold">Papan Skor Sesi</span>
+            <h2 class="text-lg sm:text-xl font-black text-white flex items-center gap-2">
+              <span>🏆 Top 5 Terakurat</span>
+            </h2>
+          </div>
+          <button
+            id="clearLeaderboardBtn"
+            type="button"
+            class="px-2.5 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/30 text-rose-200 text-xs font-bold transition"
+          >
+            Hapus Skor
+          </button>
+        </div>
+
+        <!-- Leaderboard List -->
+        <div id="leaderboardList" class="mt-4 space-y-2.5">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- NF Journey Philosophy Box at bottom of sidebar -->
+      <div class="mt-6 pt-4 border-t border-white/15">
+        <div class="rounded-2xl bg-nfNavyDark/90 border border-nfGold/30 p-3.5">
+          <div class="flex items-center gap-2 text-nfGold font-extrabold text-xs uppercase tracking-wider mb-1">
+            <span>🧭 Makna NF Journey</span>
+          </div>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            &ldquo;Setiap detik persiapan menuju kampus impian sangat berharga. Fokus, ketenangan, dan ketepatan strategi adalah kunci menaklukkan ujian masuk UI.&rdquo;
+          </p>
+        </div>
+        <p class="text-[11px] text-slate-400 text-center mt-3">
+          Pintasan Keyboard: <strong>Spasi</strong> = Mulai/Stop • <strong>R</strong> = Reset
+        </p>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Custom Confirmation Modal (No browser confirm/alert used) -->
+  <div
+    id="confirmModal"
+    class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+  >
+    <div class="bg-nfNavy border-2 border-nfGold rounded-2xl max-w-sm w-full p-6 text-center shadow-2xl">
+      <h3 class="text-lg font-black text-white">Reset Papan Skor Sesi?</h3>
+      <p class="text-sm text-slate-300 mt-2">
+        Semua catatan Top 5 peserta pada sesi ini akan dihapus. Lanjutkan?
+      </p>
+      <div class="mt-5 flex items-center justify-center gap-3">
+        <button
+          id="cancelClearBtn"
+          type="button"
+          class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-sm"
+        >
+          Batal
+        </button>
+        <button
+          id="confirmClearBtn"
+          type="button"
+          class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm"
+        >
+          Ya, Hapus Semua
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // ==========================================
+      // 1. STATE & CONFIGURATION
+      // ==========================================
+      let gameState = 'IDLE'; // 'IDLE' | 'RUNNING' | 'STOPPED'
+      let targetSeconds = 10.00;
+      let toleranceSeconds = 0.05;
+      let startTime = 0;
+      let elapsedSeconds = 0;
+      let rafId = null;
+      let lastActionTimestamp = 0; // Cooldown guard against accidental double-tap
+      const COOLDOWN_MS = 220;
+
+      let isMuted = false;
+      let attemptCounter = 0;
+      let leaderboard = [];
+
+      // Load saved leaderboard from localStorage if available
+      try {
+        const saved = localStorage.getItem('nf_bkui_btc_leaderboard');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) {
+            leaderboard = parsed;
+            attemptCounter = leaderboard.length;
+          }
+        }
+      } catch (e) {
+        leaderboard = [];
+      }
+
+      // ==========================================
+      // 2. DOM REFERENCES
+      // ==========================================
+      const timerCard = document.getElementById('timerCard');
+      const timerDisplay = document.getElementById('timerDisplay');
+      const progressBar = document.getElementById('progressBar');
+      const targetDisplayBadge = document.getElementById('targetDisplayBadge');
+      const resultBanner = document.getElementById('resultBanner');
+      const statusHeadline = document.getElementById('statusHeadline');
+      const statusSubtext = document.getElementById('statusSubtext');
+
+      const mainActionBtn = document.getElementById('mainActionBtn');
+      const mainActionIcon = document.getElementById('mainActionIcon');
+      const mainActionText = document.getElementById('mainActionText');
+      const resetBtn = document.getElementById('resetBtn');
+      const participantNameInput = document.getElementById('participantName');
+
+      const modeButtons = document.querySelectorAll('.mode-btn');
+      const customTargetWrapper = document.getElementById('customTargetWrapper');
+      const customTargetInput = document.getElementById('customTargetInput');
+      const toleranceSelect = document.getElementById('toleranceSelect');
+
+      const muteBtn = document.getElementById('muteBtn');
+      const muteIcon = document.getElementById('muteIcon');
+      const muteLabel = document.getElementById('muteLabel');
+      const fullscreenBtn = document.getElementById('fullscreenBtn');
+      const toggleLeaderboardBtn = document.getElementById('toggleLeaderboardBtn');
+      const leaderboardPanel = document.getElementById('leaderboardPanel');
+      const leaderboardList = document.getElementById('leaderboardList');
+
+      const clearLeaderboardBtn = document.getElementById('clearLeaderboardBtn');
+      const confirmModal = document.getElementById('confirmModal');
+      const cancelClearBtn = document.getElementById('cancelClearBtn');
+      const confirmClearBtn = document.getElementById('confirmClearBtn');
+
+      // ==========================================
+      // 3. WEB AUDIO API SYNTHESIZER (NO EXTERNAL FILES)
+      // ==========================================
+      let audioCtx = null;
+
+      function ensureAudioContext() {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) {
+            audioCtx = new AudioContextClass();
+          }
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+      }
+
+      function playTone(freq, type, duration, delay = 0, volume = 0.2) {
+        if (isMuted) return;
+        try {
+          ensureAudioContext();
+          if (!audioCtx) return;
+
+          const now = audioCtx.currentTime + delay;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+
+          gain.gain.setValueAtTime(volume, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+
+          osc.start(now);
+          osc.stop(now + duration);
+        } catch (err) {
+          // Ignore audio errors on restricted devices
+        }
+      }
+
+      function playStartSound() {
+        playTone(523.25, 'sine', 0.12, 0, 0.22); // C5
+        playTone(783.99, 'sine', 0.16, 0.08, 0.22); // G5
+      }
+
+      function playWinSound() {
+        // Celebratory arpeggio C5 - E5 - G5 - C6
+        playTone(523.25, 'triangle', 0.18, 0, 0.25);
+        playTone(659.25, 'triangle', 0.18, 0.1, 0.25);
+        playTone(783.99, 'triangle', 0.18, 0.2, 0.25);
+        playTone(1046.5, 'triangle', 0.45, 0.3, 0.3);
+      }
+
+      function playNearSound() {
+        // Encouraging double-tone
+        playTone(440, 'sine', 0.15, 0, 0.2);
+        playTone(392, 'sine', 0.25, 0.14, 0.2);
+      }
+
+      function playResetSound() {
+        playTone(330, 'sine', 0.1, 0, 0.12);
+      }
+
+      // ==========================================
+      // 4. CONFETTI CELEBRATION ENGINE
+      // ==========================================
+      const confettiCanvas = document.getElementById('confettiCanvas');
+      const ctx = confettiCanvas.getContext('2d');
+      let confettiParticles = [];
+      let confettiAnimId = null;
+
+      function resizeConfetti() {
+        confettiCanvas.width = window.innerWidth;
+        confettiCanvas.height = window.innerHeight;
+      }
+      window.addEventListener('resize', resizeConfetti);
+      resizeConfetti();
+
+      function launchConfetti() {
+        const colors = ['#F5B800', '#FFFFFF', '#38BDF8', '#34D399', '#FBBF24'];
+        confettiParticles = [];
+        for (let i = 0; i < 110; i++) {
+          confettiParticles.push({
+            x: confettiCanvas.width * (0.2 + Math.random() * 0.6),
+            y: confettiCanvas.height * 0.45,
+            vx: (Math.random() - 0.5) * 14,
+            vy: -Math.random() * 14 - 4,
+            size: Math.random() * 8 + 5,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            rotation: Math.random() * 360,
+            rotSpeed: (Math.random() - 0.5) * 12,
+            gravity: 0.35,
+            alpha: 1,
+          });
+        }
+        if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+        animateConfetti();
+      }
+
+      function animateConfetti() {
+        ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+        let activeCount = 0;
+
+        confettiParticles.forEach((p) => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += p.gravity;
+          p.rotation += p.rotSpeed;
+          p.alpha -= 0.008;
+
+          if (p.alpha > 0 && p.y < confettiCanvas.height + 30) {
+            activeCount++;
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, p.alpha);
+            ctx.translate(p.x, p.y);
+            ctx.rotate((p.rotation * Math.PI) / 180);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+            ctx.restore();
+          }
+        });
+
+        if (activeCount > 0) {
+          confettiAnimId = requestAnimationFrame(animateConfetti);
+        } else {
+          ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+        }
+      }
+
+      // ==========================================
+      // 5. FORMATTING & TIMER CORE LOGIC
+      // ==========================================
+      function formatSeconds(sec) {
+        const clamped = Math.max(0, sec);
+        const whole = Math.floor(clamped);
+        const centis = Math.round((clamped - whole) * 100);
+        // Handle edge case where rounding centis hits 100
+        if (centis === 100) {
+          return `${String(whole + 1).padStart(2, '0')}.00`;
+        }
+        return `${String(whole).padStart(2, '0')}.${String(centis).padStart(2, '0')}`;
+      }
+
+      function updateTargetBadge() {
+        targetDisplayBadge.textContent = `${formatSeconds(targetSeconds)} detik`;
+      }
+
+      function updateTimerLoop(now) {
+        if (gameState !== 'RUNNING') return;
+        elapsedSeconds = (now - startTime) / 1000;
+        timerDisplay.textContent = formatSeconds(elapsedSeconds);
+
+        // Progress bar fills toward target (caps at 100%)
+        const pct = Math.min(100, (elapsedSeconds / targetSeconds) * 100);
+        progressBar.style.width = `${pct}%`;
+
+        rafId = requestAnimationFrame(updateTimerLoop);
+      }
+
+      function startTimer() {
+        const now = performance.now();
+        if (now - lastActionTimestamp < COOLDOWN_MS) return;
+        lastActionTimestamp = now;
+
+        gameState = 'RUNNING';
+        startTime = now;
+        elapsedSeconds = 0;
+
+        // UI Styling for Running State
+        timerCard.classList.add('timer-running');
+        timerDisplay.classList.remove('text-emerald-400', 'text-amber-300');
+        timerDisplay.classList.add('text-white');
+
+        mainActionBtn.classList.remove('bg-nfGold', 'hover:bg-nfGoldHover', 'text-nfNavy');
+        mainActionBtn.classList.add('bg-rose-600', 'hover:bg-rose-500', 'text-white');
+        mainActionIcon.textContent = '⏹';
+        mainActionText.textContent = 'BERHENTI (SPASI)';
+
+        resultBanner.className =
+          'w-full max-w-2xl min-h-[84px] flex flex-col items-center justify-center rounded-2xl px-4 py-3 bg-nfGold/15 border border-nfGold/40';
+        statusHeadline.className = 'text-base sm:text-xl font-extrabold text-nfGold tracking-wide animate-pulse';
+        statusHeadline.textContent = 'WAKTU BERJALAN... FOKUS PADA TARGET!';
+        statusSubtext.textContent = `Hentikan tepat di ${formatSeconds(targetSeconds)} detik!`;
+
+        playStartSound();
+        rafId = requestAnimationFrame(updateTimerLoop);
+      }
+
+      function stopTimer() {
+        const now = performance.now();
+        if (now - lastActionTimestamp < COOLDOWN_MS) return;
+        lastActionTimestamp = now;
+
+        gameState = 'STOPPED';
+        if (rafId) cancelAnimationFrame(rafId);
+
+        // Final exact value rounded to 2 decimal places for fair comparison
+        const achieved = Number(((now - startTime) / 1000).toFixed(2));
+        const targetRounded = Number(targetSeconds.toFixed(2));
+        const rawDiff = Number((achieved - targetRounded).toFixed(2));
+        const absDiff = Math.abs(rawDiff);
+
+        timerDisplay.textContent = formatSeconds(achieved);
+        timerCard.classList.remove('timer-running');
+
+        // Restore Main Action Button to Restart/Start
+        mainActionBtn.classList.remove('bg-rose-600', 'hover:bg-rose-500', 'text-white');
+        mainActionBtn.classList.add('bg-nfGold', 'hover:bg-nfGoldHover', 'text-nfNavy');
+        mainActionIcon.textContent = '▶';
+        mainActionText.textContent = 'MAIN LAGI (SPASI)';
+
+        // Evaluate Win vs Near
+        const isWin = absDiff <= toleranceSeconds + 0.0001;
+        const diffSign = rawDiff > 0 ? '+' : '';
+        const diffLabel = rawDiff === 0 ? '0.00 detik (TEPAT SEMPURNA!)' : `${diffSign}${rawDiff.toFixed(2)} detik`;
+
+        if (isWin) {
+          timerDisplay.classList.remove('text-white', 'text-amber-300');
+          timerDisplay.classList.add('text-emerald-400');
+
+          resultBanner.className =
+            'w-full max-w-2xl min-h-[84px] flex flex-col items-center justify-center rounded-2xl px-4 py-3 bg-emerald-500/20 border-2 border-emerald-400';
+          statusHeadline.className = 'text-lg sm:text-2xl font-black text-emerald-300 tracking-wide';
+          statusHeadline.textContent =
+            absDiff === 0
+              ? '🎉 PERFECT! TEPAT 100% — JUARA NF JOURNEY!'
+              : '🎉 MENANG! TARGET TERCAPAI!';
+          statusSubtext.innerHTML = `Waktu Kamu: <strong>${formatSeconds(achieved)} dtk</strong> • Selisih: <strong class="text-emerald-300">${diffLabel}</strong> — Silakan klaim stempel checkpoint!`;
+
+          playWinSound();
+          launchConfetti();
+        } else {
+          timerDisplay.classList.remove('text-white', 'text-emerald-400');
+          timerDisplay.classList.add('text-amber-300');
+
+          resultBanner.className =
+            'w-full max-w-2xl min-h-[84px] flex flex-col items-center justify-center rounded-2xl px-4 py-3 bg-amber-500/15 border border-amber-400/50';
+          statusHeadline.className = 'text-lg sm:text-xl font-black text-amber-300 tracking-wide';
+          statusHeadline.textContent =
+            absDiff <= 0.25
+              ? '🔥 HAMPIR TEPAT! SEDIKIT LAGI!'
+              : '💪 TETAP SEMANGAT! LANGKAH TERUS KE POS BERIKUTNYA!';
+          statusSubtext.innerHTML = `Waktu Kamu: <strong>${formatSeconds(achieved)} dtk</strong> • Selisih: <strong class="text-amber-300">${diffLabel}</strong>`;
+
+          playNearSound();
+        }
+
+        // Record to Session Leaderboard
+        recordAttempt(achieved, absDiff, rawDiff, isWin);
+      }
+
+      function resetTimer() {
+        const now = performance.now();
+        if (now - lastActionTimestamp < 120) return;
+        lastActionTimestamp = now;
+
+        if (rafId) cancelAnimationFrame(rafId);
+        gameState = 'IDLE';
+        elapsedSeconds = 0;
+
+        timerDisplay.textContent = '00.00';
+        timerDisplay.classList.remove('text-emerald-400', 'text-amber-300');
+        timerDisplay.classList.add('text-white');
+        timerCard.classList.remove('timer-running');
+        progressBar.style.width = '0%';
+
+        mainActionBtn.classList.remove('bg-rose-600', 'hover:bg-rose-500', 'text-white');
+        mainActionBtn.classList.add('bg-nfGold', 'hover:bg-nfGoldHover', 'text-nfNavy');
+        mainActionIcon.textContent = '▶';
+        mainActionText.textContent = 'MULAI (SPASI)';
+
+        resultBanner.className =
+          'w-full max-w-2xl min-h-[84px] flex flex-col items-center justify-center rounded-2xl px-4 py-3 bg-white/5 border border-white/10';
+        statusHeadline.className = 'text-base sm:text-xl font-extrabold text-nfGold tracking-wide';
+        statusHeadline.textContent = 'SIAP MENGUJI KETEPATAN WAKTUMU?';
+        statusSubtext.innerHTML =
+          'Tekan tombol <span class="px-1.5 py-0.5 rounded bg-white/15 font-mono font-bold text-white">SPASI</span> atau ketuk layar untuk mulai, lalu hentikan tepat di target!';
+
+        playResetSound();
+      }
+
+      function handlePrimaryToggle() {
+        if (gameState === 'IDLE' || gameState === 'STOPPED') {
+          startTimer();
+        } else if (gameState === 'RUNNING') {
+          stopTimer();
+        }
+      }
+
+      // ==========================================
+      // 6. SESSION LEADERBOARD MANAGEMENT
+      // ==========================================
+      function recordAttempt(achieved, absDiff, rawDiff, isWin) {
+        attemptCounter++;
+        const typedName = participantNameInput.value.trim();
+        const displayName = typedName || `Peserta #${attemptCounter}`;
+
+        leaderboard.push({
+          name: displayName,
+          achieved: achieved,
+          target: targetSeconds,
+          absDiff: absDiff,
+          rawDiff: rawDiff,
+          isWin: isWin,
+        });
+
+        // Sort by smallest absolute difference first
+        leaderboard.sort((a, b) => a.absDiff - b.absDiff);
+        // Keep Top 5 closest attempts
+        leaderboard = leaderboard.slice(0, 5);
+
+        // Clear input for next participant in queue
+        participantNameInput.value = '';
+
+        try {
+          localStorage.setItem('nf_bkui_btc_leaderboard', JSON.stringify(leaderboard));
+        } catch (e) {}
+
+        renderLeaderboard();
+      }
+
+      function renderLeaderboard() {
+        if (leaderboard.length === 0) {
+          leaderboardList.innerHTML = `
+            <div class="rounded-2xl border border-dashed border-white/20 p-5 text-center text-slate-400 text-xs sm:text-sm">
+              Belum ada catatan peserta pada sesi ini.<br/>Mulai permainan untuk mencatat skor terakurat!
+            </div>
+          `;
+          return;
+        }
+
+        const medals = ['🥇', '🥈', '🥉', '4', '5'];
+        leaderboardList.innerHTML = leaderboard
+          .map((item, idx) => {
+            const sign = item.rawDiff > 0 ? '+' : '';
+            const diffText = item.absDiff === 0 ? '0.00s' : `${sign}${item.rawDiff.toFixed(2)}s`;
+            const badgeClass = item.isWin
+              ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
+              : 'bg-white/10 text-slate-300 border-white/15';
+
+            return `
+              <div class="flex items-center justify-between gap-2 p-2.5 sm:p-3 rounded-2xl bg-nfNavyDark/80 border border-white/10">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="w-7 h-7 rounded-xl bg-nfGold/20 text-nfGold font-black text-xs flex items-center justify-center shrink-0">
+                    ${medals[idx]}
+                  </span>
+                  <div class="min-w-0">
+                    <p class="font-bold text-sm text-white truncate">${escapeHtml(item.name)}</p>
+                    <p class="text-[11px] text-slate-400 font-mono">
+                      Hasil: ${formatSeconds(item.achieved)}s (Target ${formatSeconds(item.target)}s)
+                    </p>
+                  </div>
+                </div>
+                <span class="px-2.5 py-1 rounded-lg border font-mono text-xs font-extrabold shrink-0 ${badgeClass}">
+                  ${diffText}
+                </span>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      function escapeHtml(str) {
+        return str
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      // ==========================================
+      // 7. EVENT LISTENERS (MODE, KEYBOARD, TOUCH, FULLSCREEN)
+      // ==========================================
+      modeButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          modeButtons.forEach((b) => {
+            b.classList.remove('bg-nfGold', 'text-nfNavy', 'shadow');
+            b.classList.add('bg-white/10', 'text-white', 'border', 'border-white/15');
+          });
+          btn.classList.remove('bg-white/10', 'text-white', 'border', 'border-white/15');
+          btn.classList.add('bg-nfGold', 'text-nfNavy', 'shadow');
+
+          const mode = btn.getAttribute('data-mode');
+          if (mode === 'custom') {
+            customTargetWrapper.classList.remove('hidden');
+            customTargetWrapper.classList.add('flex');
+            const val = parseFloat(customTargetInput.value);
+            targetSeconds = !isNaN(val) && val >= 1 ? Math.min(99.99, val) : 5.0;
+          } else {
+            customTargetWrapper.classList.add('hidden');
+            customTargetWrapper.classList.remove('flex');
+            targetSeconds = parseFloat(btn.getAttribute('data-target')) || 10.0;
+          }
+          updateTargetBadge();
+          if (gameState !== 'RUNNING') resetTimer();
+        });
+      });
+
+      customTargetInput.addEventListener('input', () => {
+        const val = parseFloat(customTargetInput.value);
+        if (!isNaN(val) && val >= 1 && val <= 99.99) {
+          targetSeconds = val;
+          updateTargetBadge();
+        }
+      });
+
+      toleranceSelect.addEventListener('change', () => {
+        toleranceSeconds = parseFloat(toleranceSelect.value) || 0;
+      });
+
+      // Main Action & Timer Card Touch/Click
+      mainActionBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        handlePrimaryToggle();
+      });
+
+      timerCard.addEventListener('click', () => {
+        handlePrimaryToggle();
+      });
+
+      resetBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        resetTimer();
+      });
+
+      // Keyboard Shortcuts (Spacebar & R)
+      document.addEventListener('keydown', (e) => {
+        // Ignore shortcuts while typing in an input field
+        const activeTag = document.activeElement ? document.activeElement.tagName : '';
+        if (activeTag === 'INPUT' || activeTag === 'SELECT' || activeTag === 'TEXTAREA') {
+          if (e.key === 'Enter') {
+            document.activeElement.blur();
+          }
+          return;
+        }
+
+        if (e.code === 'Space') {
+          e.preventDefault();
+          handlePrimaryToggle();
+        } else if (e.key === 'r' || e.key === 'R') {
+          e.preventDefault();
+          resetTimer();
+        }
+      });
+
+      // Mute / Unmute Toggle
+      muteBtn.addEventListener('click', () => {
+        isMuted = !isMuted;
+        muteIcon.textContent = isMuted ? '🔇' : '🔊';
+        muteLabel.textContent = isMuted ? 'Suara Mati' : 'Suara Aktif';
+      });
+
+      // Fullscreen Toggle for TV Display
+      fullscreenBtn.addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        } else {
+          document.exitFullscreen().catch(() => {});
+        }
+      });
+
+      // Toggle Leaderboard visibility (especially helpful on smaller screens)
+      toggleLeaderboardBtn.addEventListener('click', () => {
+        leaderboardPanel.classList.toggle('hidden');
+      });
+
+      // Clear Leaderboard Confirmation Modal
+      clearLeaderboardBtn.addEventListener('click', () => {
+        confirmModal.classList.remove('hidden');
+      });
+
+      cancelClearBtn.addEventListener('click', () => {
+        confirmModal.classList.add('hidden');
+      });
+
+      confirmClearBtn.addEventListener('click', () => {
+        leaderboard = [];
+        attemptCounter = 0;
+        try {
+          localStorage.removeItem('nf_bkui_btc_leaderboard');
+        } catch (e) {}
+        renderLeaderboard();
+        confirmModal.classList.add('hidden');
+      });
+
+      // Initial render
+      updateTargetBadge();
+      renderLeaderboard();
+    })();
+  </script>
+</body>
+</html>
+```
